@@ -1,0 +1,12 @@
+[Unit]
+Description=File Browser (videos)
+After=network-online.target
+
+[Service]
+User=pi
+ExecStart=/home/pi/filebrowser/filebrowser -d /home/pi/filebrowser/fb.db
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

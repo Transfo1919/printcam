@@ -1,0 +1,78 @@
+<mxfile host="drawio">
+  <diagram id="layer" name="Mode photo par couche">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="700" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="&lt;b&gt;Mode « layer »&lt;/b&gt; : une photo à chaque nouvelle couche" style="text;html=1;fontSize=22;align=left;verticalAlign=middle;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="800" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- Têtes de ligne de vie -->
+        <mxCell id="h1" value="&lt;b&gt;Bambu A1&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;broker MQTT&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff7ed;strokeColor=#ea580c;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="60" y="80" width="170" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="h2" value="&lt;b&gt;LayerWatcher&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;connexion MQTT gardée ouverte&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fdf2f8;strokeColor=#be185d;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="330" y="80" width="190" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="h3" value="&lt;b&gt;printcam.py&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;shoot()&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fdf2f8;strokeColor=#be185d;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="620" y="80" width="170" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="h4" value="&lt;b&gt;rpicam-still -s&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;caméra déjà ouverte&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#2563eb;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="880" y="80" width="170" height="56" as="geometry" />
+        </mxCell>
+
+        <!-- Lignes de vie -->
+        <mxCell id="l1" style="html=1;endArrow=none;dashed=1;strokeColor=#94a3b8;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="145" y="136" as="sourcePoint" /><mxPoint x="145" y="660" as="targetPoint" /></mxGeometry>
+        </mxCell>
+        <mxCell id="l2" style="html=1;endArrow=none;dashed=1;strokeColor=#94a3b8;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="425" y="136" as="sourcePoint" /><mxPoint x="425" y="660" as="targetPoint" /></mxGeometry>
+        </mxCell>
+        <mxCell id="l3" style="html=1;endArrow=none;dashed=1;strokeColor=#94a3b8;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="705" y="136" as="sourcePoint" /><mxPoint x="705" y="660" as="targetPoint" /></mxGeometry>
+        </mxCell>
+        <mxCell id="l4" style="html=1;endArrow=none;dashed=1;strokeColor=#94a3b8;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="965" y="136" as="sourcePoint" /><mxPoint x="965" y="660" as="targetPoint" /></mxGeometry>
+        </mxCell>
+
+        <!-- Messages -->
+        <mxCell id="m1" value="subscribe device/&amp;lt;serial&amp;gt;/report + « pushall »" style="html=1;endArrow=classic;strokeColor=#be185d;fontSize=12;labelBackgroundColor=#ffffff;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="425" y="180" as="sourcePoint" /><mxPoint x="145" y="180" as="targetPoint" /></mxGeometry>
+        </mxCell>
+        <mxCell id="m2" value="{ &quot;layer_num&quot;: 41 }  (env. toutes les 2 s)" style="html=1;endArrow=classic;strokeColor=#ea580c;fontSize=12;labelBackgroundColor=#ffffff;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="145" y="240" as="sourcePoint" /><mxPoint x="425" y="240" as="targetPoint" /></mxGeometry>
+        </mxCell>
+        <mxCell id="n1" value="41 = couche déjà vue : rien" style="text;html=1;fontSize=12;fontColor=#64748b;align=left;" vertex="1" parent="1">
+          <mxGeometry x="435" y="250" width="200" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="m3" value="{ &quot;layer_num&quot;: 42 }" style="html=1;endArrow=classic;strokeColor=#ea580c;fontSize=12;labelBackgroundColor=#ffffff;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="145" y="320" as="sourcePoint" /><mxPoint x="425" y="320" as="targetPoint" /></mxGeometry>
+        </mxCell>
+        <mxCell id="m4" value="on_layer(42)" style="html=1;endArrow=classic;strokeColor=#be185d;fontSize=12;labelBackgroundColor=#ffffff;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="425" y="350" as="sourcePoint" /><mxPoint x="705" y="350" as="targetPoint" /></mxGeometry>
+        </mxCell>
+        <mxCell id="m5" value="SIGUSR1" style="html=1;endArrow=classic;strokeColor=#2563eb;strokeWidth=2;fontSize=12;labelBackgroundColor=#ffffff;verticalAlign=bottom;fontStyle=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="705" y="380" as="sourcePoint" /><mxPoint x="965" y="380" as="targetPoint" /></mxGeometry>
+        </mxCell>
+        <mxCell id="n2" value="📷 f000042.jpg&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;photo quasi immédiate :&lt;br&gt;pas de rallumage de la caméra&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#2563eb;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="880" y="400" width="170" height="62" as="geometry" />
+        </mxCell>
+
+        <mxCell id="m6" value="{ &quot;gcode_state&quot;: &quot;FINISH&quot; }" style="html=1;endArrow=classic;strokeColor=#ea580c;fontSize=12;labelBackgroundColor=#ffffff;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="145" y="510" as="sourcePoint" /><mxPoint x="425" y="510" as="targetPoint" /></mxGeometry>
+        </mxCell>
+        <mxCell id="m7" value="dernière photo (SIGUSR1)" style="html=1;endArrow=classic;strokeColor=#2563eb;fontSize=12;labelBackgroundColor=#ffffff;verticalAlign=bottom;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="705" y="560" as="sourcePoint" /><mxPoint x="965" y="560" as="targetPoint" /></mxGeometry>
+        </mxCell>
+        <mxCell id="m8" value="SIGUSR2 : fin" style="html=1;endArrow=classic;strokeColor=#2563eb;strokeWidth=2;fontSize=12;labelBackgroundColor=#ffffff;verticalAlign=bottom;fontStyle=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="705" y="610" as="sourcePoint" /><mxPoint x="965" y="610" as="targetPoint" /></mxGeometry>
+        </mxCell>
+        <mxCell id="n3" value="boucle principale (toutes les 2 s) :&lt;br&gt;état FINISH → finish_capture()" style="text;html=1;fontSize=12;fontColor=#64748b;align=left;" vertex="1" parent="1">
+          <mxGeometry x="435" y="520" width="240" height="40" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

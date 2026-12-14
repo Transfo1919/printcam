@@ -1,0 +1,13 @@
+[Unit]
+Description=MediaMTX camera stream
+After=network-online.target
+
+[Service]
+User=pi
+Nice=5
+ExecStart=/home/pi/mediamtx/mediamtx /home/pi/mediamtx/mediamtx.yml
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

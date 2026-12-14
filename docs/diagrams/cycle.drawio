@@ -1,0 +1,81 @@
+<mxfile host="drawio">
+  <diagram id="cycle" name="Cycle d'une impression">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1300" pageHeight="640" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="&lt;b&gt;Cycle d'une impression&lt;/b&gt; vu par printcam.py" style="text;html=1;fontSize=22;align=left;verticalAlign=middle;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="700" height="40" as="geometry" />
+        </mxCell>
+
+        <mxCell id="start" value="" style="ellipse;html=1;fillColor=#1f2937;strokeColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="60" y="165" width="30" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="idle" value="&lt;b&gt;Veille&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;connexion MQTT courte&lt;br&gt;toutes les 30 s (poll_s) :&lt;br&gt;lire gcode_state, se déconnecter&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;fontSize=15;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="130" y="130" width="240" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="rec" value="&lt;b&gt;Capture&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;rpicam-still lancé en continu&lt;br&gt;mode layer : 1 photo par couche&lt;br&gt;mode time : 1 photo / interval_s&lt;br&gt;images dans ~/printcam_frames/…&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fdf2f8;strokeColor=#be185d;fontSize=15;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="530" y="120" width="260" height="120" as="geometry" />
+        </mxCell>
+
+        <mxCell id="enc" value="&lt;b&gt;Encodage&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;ffmpeg, 1 fil, libx264 ultrafast&lt;br&gt;30 i/s, 1280 px de large&lt;br&gt;jusqu'à 3 essais (512 Mo de RAM)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ecfdf5;strokeColor=#059669;fontSize=15;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="980" y="130" width="250" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mp4" value="~/videos/&lt;br&gt;AAAAMMJJ_HHMMSS_nom.mp4&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;images supprimées&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#ecfdf5;strokeColor=#059669;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="990" y="330" width="240" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="kept" value="images gardées&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;ré-encodées au prochain&lt;br&gt;démarrage du service&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef2f2;strokeColor=#dc2626;fontSize=13;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="550" y="460" width="220" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e0" style="html=1;endArrow=classic;strokeColor=#1f2937;strokeWidth=2;" edge="1" parent="1" source="start" target="idle">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e1" value="gcode_state = &lt;b&gt;RUNNING&lt;/b&gt;" style="html=1;endArrow=classic;strokeColor=#be185d;strokeWidth=2;fontSize=13;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="idle" target="rec">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e2" value="&lt;b&gt;FINISH&lt;/b&gt; / IDLE / FAILED&lt;br&gt;imprimante muette 180 s&lt;br&gt;disque &amp;lt; 2 Go" style="html=1;endArrow=classic;strokeColor=#059669;strokeWidth=2;fontSize=13;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="rec" target="enc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e3" style="html=1;endArrow=classic;strokeColor=#059669;strokeWidth=2;" edge="1" parent="1" source="enc" target="mp4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e4" value="retour en veille" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;strokeColor=#475569;strokeWidth=2;dashed=1;fontSize=13;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="mp4" target="idle">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="930" y="375" />
+              <mxPoint x="930" y="410" />
+              <mxPoint x="250" y="410" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e5" value="PAUSE : on continue de filmer" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;strokeColor=#be185d;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.25;exitY=0;entryX=0.75;entryY=0;curved=1;" edge="1" parent="1" source="rec" target="rec">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="595" y="80" />
+              <mxPoint x="725" y="80" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e6" value="service arrêté / redémarrage" style="html=1;endArrow=classic;strokeColor=#dc2626;dashed=1;fontSize=12;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="rec" target="kept">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="note" value="Si l'imprimante ne répond plus pendant 10 lectures d'affilée (fail_limit), la capture est arrêtée et encodée." style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#fffbeb;strokeColor=#d97706;fontSize=12;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="130" y="460" width="300" height="70" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,33 @@
+# Seules les options modifiées sont listées ; le reste garde les valeurs par défaut de MediaMTX.
+logLevel: warn
+
+rtsp: no
+rtmp: no
+srt: no
+api: no
+metrics: no
+
+hls: yes            # http://<pi>:8888/cam/
+hlsAlwaysRemux: no
+webrtc: yes         # http://<pi>:8889/cam/  (latence < 1 s)
+# adresses par lesquelles le téléphone joint le Pi (IP Tailscale, IP locale, nom mDNS)
+webrtcAdditionalHosts: [100.x.y.z, 192.168.1.x, raspberrypi.local]
+
+authInternalUsers:
+  - user: pi
+    pass: CHANGE_MOI
+    permissions:
+      - action: read
+
+paths:
+  cam:
+    source: rpiCamera
+    # la caméra n'est allumée que si quelqu'un regarde, et libérée 15 s après
+    sourceOnDemand: yes
+    sourceOnDemandCloseAfter: 15s
+    rpiCameraWidth: 1280
+    rpiCameraHeight: 720
+    rpiCameraFPS: 15
+    rpiCameraBitrate: 3000000
+    rpiCameraAfMode: manual
+    rpiCameraLensPosition: 4

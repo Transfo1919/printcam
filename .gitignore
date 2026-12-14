@@ -1,0 +1,7 @@
+printcam/config.json
+*.bak*
+__pycache__/
+*.pyc
+*.mp4
+*.db
+.env

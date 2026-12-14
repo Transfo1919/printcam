@@ -1,0 +1,19 @@
+{
+  "ip": "192.168.1.50",
+  "serial": "NUMERO_DE_SERIE_DE_L_A1",
+  "access_code": "CODE_D_ACCES_LAN",
+  "mode": "layer",
+  "poll_s": 30,
+  "silence_s": 180,
+  "interval_s": 10,
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "video_width": 1280,
+  "lens_position": 4.0,
+  "rotate": 0,
+  "videos_dir": "/home/pi/videos",
+  "work_dir": "/home/pi/printcam_frames",
+  "min_free_gb": 2,
+  "fail_limit": 10
+}

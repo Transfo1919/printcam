@@ -1,0 +1,17 @@
+[Unit]
+Description=Timelapse de l'imprimante Bambu A1
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/printcam
+ExecStart=/usr/bin/python3 -u /home/pi/printcam/printcam.py
+Restart=always
+RestartSec=10
+# laisse le temps de fermer proprement rpicam-still
+TimeoutStopSec=120
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

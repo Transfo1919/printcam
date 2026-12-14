@@ -1,0 +1,107 @@
+<mxfile host="drawio">
+  <diagram id="arch" name="Architecture">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1260" pageHeight="700" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="&lt;b&gt;Printcam&lt;/b&gt; : architecture" style="text;html=1;fontSize=22;align=left;verticalAlign=middle;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="500" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- Zone LAN -->
+        <mxCell id="lan" value="Réseau local (box)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#94a3b8;dashed=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontSize=14;fontColor=#475569;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="30" y="80" width="910" height="600" as="geometry" />
+        </mxCell>
+
+        <!-- Imprimante -->
+        <mxCell id="printer" value="&lt;b&gt;Bambu Lab A1&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;mode LAN activé&lt;br&gt;broker MQTT TLS :8883&lt;br&gt;topic device/&amp;lt;serial&amp;gt;/report&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff7ed;strokeColor=#ea580c;fontSize=15;arcSize=8;" vertex="1" parent="1">
+          <mxGeometry x="50" y="170" width="210" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="studio" value="&lt;b&gt;Bambu Studio&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;envoie les impressions&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#64748b;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="50" y="360" width="210" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- Raspberry Pi -->
+        <mxCell id="pi" value="Raspberry Pi Zero 2 W  ·  Raspberry Pi OS Lite" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fdf2f8;strokeColor=#be185d;verticalAlign=top;fontStyle=1;fontSize=15;arcSize=4;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="420" y="120" width="480" height="520" as="geometry" />
+        </mxCell>
+
+        <mxCell id="svc_printcam" value="&lt;b&gt;printcam.service&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;printcam.py : suit l'impression,&lt;br&gt;pilote rpicam-still&lt;br&gt;puis ffmpeg → MP4&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#be185d;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="440" y="170" width="210" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="svc_mtx" value="&lt;b&gt;mediamtx.service&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;direct /cam&lt;br&gt;WebRTC :8889 · HLS :8888&lt;br&gt;caméra à la demande&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#be185d;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="670" y="170" width="210" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="svc_fb" value="&lt;b&gt;filebrowser.service&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;navigateur web des vidéos :8081&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#be185d;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="440" y="545" width="200" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="svc_smb" value="&lt;b&gt;Samba&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;partage \\pi\videos&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#be185d;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="680" y="545" width="200" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="videos" value="~/videos&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;AAAAMMJJ_HHMMSS_nom.mp4&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#ecfdf5;strokeColor=#059669;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="550" y="420" width="220" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cam" value="&lt;b&gt;Camera Module 3&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;IMX708, nappe CSI&lt;br&gt;mise au point fixe (4 dioptries ≈ 25 cm)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#2563eb;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="440" y="320" width="440" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- Tailscale + clients -->
+        <mxCell id="ts" value="&lt;b&gt;Tailscale&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;VPN privé : aucun port&lt;br&gt;ouvert sur la box&lt;/font&gt;" style="ellipse;shape=cloud;whiteSpace=wrap;html=1;fillColor=#f5f3ff;strokeColor=#7c3aed;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="300" width="200" height="130" as="geometry" />
+        </mxCell>
+
+        <mxCell id="phone" value="&lt;b&gt;Téléphone&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;appli Android « Imprimante 3D »&lt;br&gt;ou navigateur&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f3ff;strokeColor=#7c3aed;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="140" width="220" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="pc" value="&lt;b&gt;PC&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;SSH, partage Samba,&lt;br&gt;montage des Shorts&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f3ff;strokeColor=#7c3aed;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="520" width="220" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Flèches -->
+        <mxCell id="e1" value="MQTT TLS :8883&lt;br&gt;état · couche" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;startArrow=classic;strokeColor=#ea580c;strokeWidth=2;fontSize=12;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="printer" target="svc_printcam">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="MQTT + FTPS" style="html=1;endArrow=classic;strokeColor=#64748b;fontSize=12;labelBackgroundColor=#f8fafc;" edge="1" parent="1" source="studio" target="printer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="photos" style="html=1;endArrow=classic;strokeColor=#2563eb;strokeWidth=2;fontSize=12;labelBackgroundColor=#fdf2f8;exitX=0.25;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="cam" target="svc_printcam">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="flux vidéo" style="html=1;endArrow=classic;strokeColor=#2563eb;strokeWidth=2;fontSize=12;labelBackgroundColor=#fdf2f8;exitX=0.75;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="cam" target="svc_mtx">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;strokeColor=#059669;strokeWidth=2;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="svc_printcam" target="videos">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="430" y="220" />
+              <mxPoint x="430" y="460" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" style="html=1;endArrow=none;strokeColor=#059669;dashed=1;" edge="1" parent="1" source="svc_fb" target="videos">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" style="html=1;endArrow=none;strokeColor=#059669;dashed=1;" edge="1" parent="1" source="svc_smb" target="videos">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="" style="html=1;endArrow=classic;startArrow=classic;strokeColor=#7c3aed;strokeWidth=2;" edge="1" parent="1" source="pi" target="ts">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="direct + vidéos" style="html=1;endArrow=classic;startArrow=classic;strokeColor=#7c3aed;strokeWidth=2;fontSize=12;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="ts" target="phone">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" value="SMB / SSH" style="html=1;endArrow=classic;startArrow=classic;strokeColor=#7c3aed;strokeWidth=2;fontSize=12;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="ts" target="pc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
