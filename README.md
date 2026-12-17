@@ -1,6 +1,6 @@
 # Printcam : timelapse automatique d'une Bambu Lab A1 avec un Raspberry Pi
 
-Un Raspberry Pi Zero 2 W et sa caméra filment l'imprimante 3D. Quand une impression démarre, le Pi prend une photo à chaque couche. À la fin, il monte les photos en vidéo MP4. Sans aucune action de ta part.
+Un Raspberry Pi Zero 2 W et sa caméra filment l'imprimante 3D. Quand une impression démarre, le Pi prend des photos : une par couche pour les pièces hautes, une toutes les 10 s pour les pièces basses. À la fin, il monte les photos en vidéo MP4. Sans aucune action de ta part.
 
 <p align="center">
   <img src="docs/img/timelapse.gif" alt="Timelapse d'une impression généré par printcam" width="420">
@@ -87,23 +87,28 @@ L'imprimante A1 publie son état sur un **broker MQTT** (port 8883, en TLS), sur
 3. **Arrêt.** La capture s'arrête quand l'état devient `FINISH`, `IDLE` ou `FAILED`, quand l'imprimante ne répond plus, ou quand il reste moins de 2 Go sur la carte SD.
 4. **Encodage.** `ffmpeg` assemble les photos en MP4 (30 images/s, 1280 px de large), dans `~/videos/AAAAMMJJ_HHMMSS_<nom de l'impression>.mp4`. Les photos sont ensuite supprimées.
 
-### Mode « layer » : une photo par couche
+### Deux méthodes, choisies selon la hauteur de la pièce
+
+| Pièce | Méthode | Pourquoi |
+|---|---|---|
+| **50 couches ou moins** | une photo toutes les `interval_s` (10 s) | peu de couches donneraient une vidéo de quelques images seulement |
+| **plus de 50 couches** | une photo par couche | la pièce « pousse » couche après couche, sans images en double |
 
 ![Mode photo par couche](docs/img/mode-couche.png)
 
-C'est le mode par défaut. Il donne un timelapse fluide où la pièce « pousse » couche après couche.
+C'est le mode **« auto »**, par défaut. Les deux méthodes ne tournent jamais en même temps : le choix est fait une seule fois, dès que l'imprimante annonce le nombre total de couches (`total_layer_num`), et noté dans le journal. Le seuil se règle avec `seuil_couches`. Si le nombre de couches n'arrive pas dans les 5 minutes, la capture passe en photo toutes les 10 s.
 
-- Pendant l'impression **seulement**, une connexion MQTT reste ouverte (classe `LayerWatcher`). L'imprimante y envoie le numéro de couche `layer_num` environ toutes les 2 s.
-- `rpicam-still` tourne en continu en **mode signal** (`-s`) : la caméra reste allumée et réglée, et chaque signal `SIGUSR1` déclenche une photo immédiatement. C'est bien plus rapide que de relancer la caméra à chaque couche.
-- À chaque nouvelle couche, `shoot()` envoie `SIGUSR1`. À la fin, une dernière photo montre la pièce terminée, puis `SIGUSR2` arrête `rpicam-still`.
+- Pendant l'impression **seulement**, une connexion MQTT reste ouverte (classe `LayerWatcher`). L'imprimante y envoie le numéro de couche `layer_num` et le total `total_layer_num` environ toutes les 2 s.
+- `rpicam-still` tourne en continu en **mode signal** (`-s`) : la caméra reste allumée et réglée, et chaque signal `SIGUSR1` déclenche une photo immédiatement. C'est le programme qui envoie les signaux : à chaque nouvelle couche, ou toutes les `interval_s` secondes, selon la méthode choisie.
+- À la fin, une dernière photo montre la pièce terminée, puis `SIGUSR2` arrête `rpicam-still`.
 
-Le mode **« time »** (`"mode": "time"`) prend simplement une photo toutes les `interval_s` secondes, avec l'option `--timelapse` de `rpicam-still`.
+Pour forcer une méthode : `"mode": "layer"` (toujours par couche) ou `"mode": "time"` (toujours par temps).
 
 ### Robustesse
 
 - **Peu de mémoire (512 Mo).** `ffmpeg` tourne avec un seul fil, en priorité basse (`nice`), avec le preset `ultrafast` et sans images B. S'il est tué par manque de mémoire, il réessaie jusqu'à 3 fois et garde les photos en cas d'échec.
 - **Coupure de courant ou redémarrage.** Les photos d'une capture interrompue restent dans `~/printcam_frames/`. Au démarrage suivant, le service les encode automatiquement.
-- **Imprimante injoignable.** Après 10 lectures ratées d'affilée en veille, ou 180 s sans message en mode layer, la capture en cours est arrêtée puis encodée.
+- **Imprimante injoignable.** Après 10 lectures ratées d'affilée en veille, ou 180 s sans message pendant l'impression, la capture en cours est arrêtée puis encodée.
 - **Service systemd.** Avec `Restart=always`, le script repart tout seul s'il plante.
 
 ---
@@ -152,7 +157,8 @@ Exemple de journal pendant une impression :
 ```
 état imprimante : PREPARE - rail_manuel
 état imprimante : RUNNING - rail_manuel
-capture démarrée (mode layer) -> /home/pi/printcam_frames/20261214_220029_rail_manuel
+capture démarrée (mode auto) -> /home/pi/printcam_frames/20261214_220029_rail_manuel
+412 couches (seuil 50) : une photo par couche
 état imprimante : FINISH
 412 photo(s) prise(s)
 capture arrêtée
@@ -171,10 +177,11 @@ Toutes les options se règlent dans `~/printcam/config.json` (voir [`config.exam
 | `ip` | — | adresse IP de l'imprimante |
 | `serial` | — | numéro de série de l'imprimante |
 | `access_code` | — | code d'accès du mode LAN |
-| `mode` | `layer` | `layer` = une photo par couche, `time` = une photo toutes les `interval_s` |
+| `mode` | `auto` | `auto` = choisit selon `seuil_couches`, `layer` = toujours une photo par couche, `time` = toujours une photo toutes les `interval_s` |
+| `seuil_couches` | 50 | mode auto : au-delà de ce nombre de couches, une photo par couche ; sinon une photo toutes les `interval_s` |
 | `poll_s` | 30 | secondes entre deux lectures de l'état en veille |
-| `silence_s` | 180 | mode layer : arrêt si l'imprimante est muette depuis ce délai |
-| `interval_s` | 10 | mode time : secondes entre deux photos |
+| `silence_s` | 180 | arrêt si l'imprimante est muette depuis ce délai pendant l'impression |
+| `interval_s` | 10 | secondes entre deux photos, avec la méthode par temps |
 | `fps` | 30 | images par seconde de la vidéo finale |
 | `width` / `height` | 1920 / 1080 | résolution des photos |
 | `video_width` | 1280 | largeur de la vidéo (la hauteur suit) |

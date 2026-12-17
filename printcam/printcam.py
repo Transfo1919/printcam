@@ -2,11 +2,15 @@
 """Filme l'imprimante Bambu A1 : timelapse pendant l'impression, vidéo MP4 à la fin.
 
 Hors impression, l'état est lu par de COURTES connexions MQTT (toutes les poll_s secondes).
-Deux modes de prise de vue (config "mode") :
-  - "layer" : une photo à chaque nouvelle couche. Pendant l'impression, une connexion MQTT
-    reste ouverte pour recevoir le numéro de couche en direct (testé le 2026-12-06 : tient
-    40 min, mises à jour ~toutes les 2 s) ; rpicam-still prend une photo à chaque SIGUSR1.
-  - "time"  : une photo toutes les interval_s secondes (ancien fonctionnement).
+Deux méthodes de prise de vue, jamais en même temps :
+  - par couche : une photo à chaque nouvelle couche (bien pour les pièces hautes) ;
+  - par temps  : une photo toutes les interval_s secondes (bien pour les pièces de peu de couches).
+Config "mode" :
+  - "auto"  : choisit selon le nombre total de couches annoncé par l'imprimante :
+              <= seuil_couches (50) -> par temps, au-delà -> par couche ;
+  - "layer" : toujours par couche ;  "time" : toujours par temps.
+Pendant l'impression, une connexion MQTT reste ouverte (couche et nombre total de couches en
+direct, mises à jour ~toutes les 2 s). rpicam-still tourne en mode signal : chaque SIGUSR1 = une photo.
 La config est dans config.json.
 """
 import json
@@ -27,8 +31,9 @@ BASE = Path(__file__).resolve().parent
 CFG = json.loads((BASE / "config.json").read_text())
 IP, SERIAL, CODE = CFG["ip"], CFG["serial"], CFG["access_code"]
 POLL = int(CFG.get("poll_s", 30))              # secondes entre deux lectures de l'état
-MODE = CFG.get("mode", "layer")                # "layer" (photo par couche) ou "time"
-SILENCE_S = int(CFG.get("silence_s", 180))     # mode layer : sans nouvelles depuis X s = injoignable
+MODE = CFG.get("mode", "auto")                 # "auto", "layer" (photo par couche) ou "time"
+SEUIL = int(CFG.get("seuil_couches", 50))      # mode auto : au-delà, une photo par couche
+SILENCE_S = int(CFG.get("silence_s", 180))     # sans nouvelles depuis X s pendant l'impression = injoignable
 INTERVAL = int(CFG.get("interval_s", 10))      # secondes entre deux images
 FPS = int(CFG.get("fps", 30))                  # images/s de la vidéo finale
 WIDTH, HEIGHT = int(CFG.get("width", 1920)), int(CFG.get("height", 1080))
@@ -44,7 +49,7 @@ START_STATES = {"RUNNING"}
 STOP_STATES = {"FINISH", "IDLE", "FAILED"}     # PAUSE : on continue de filmer
 
 stop_flag = threading.Event()
-rec = {"proc": None, "dir": None, "name": None, "watch": None, "shots": 0,
+rec = {"proc": None, "dir": None, "name": None, "watch": None, "method": None, "shots": 0,
        "ready_at": 0.0}
 shot_lock = threading.Lock()
 
@@ -121,12 +126,15 @@ def poll_state():
 
 class LayerWatcher:
     """Connexion MQTT gardée ouverte pendant l'impression : suit l'état et la couche,
-    et appelle on_layer() à chaque nouvelle couche. paho se reconnecte tout seul."""
+    appelle on_total(n) dès que le nombre total de couches est connu, et on_layer(n) à
+    chaque nouvelle couche. paho se reconnecte tout seul."""
 
-    def __init__(self, on_layer):
+    def __init__(self, on_layer, on_total):
         self.on_layer = on_layer
+        self.on_total = on_total
         self.state = "RUNNING"
         self.layer = None
+        self.total = None
         self.last_msg = time.monotonic()
         self.c = new_client(self._on_connect, self._on_message)
         self.c.reconnect_delay_set(min_delay=2, max_delay=30)
@@ -140,6 +148,10 @@ class LayerWatcher:
         self.last_msg = time.monotonic()
         if p.get("gcode_state"):
             self.state = p["gcode_state"]
+        t = p.get("total_layer_num")
+        if isinstance(t, int) and t > 0 and self.total is None:
+            self.total = t
+            self.on_total(t)
         n = p.get("layer_num")
         if isinstance(n, int):
             if self.layer is not None and n > self.layer:
@@ -159,7 +171,7 @@ class LayerWatcher:
 
 
 def shoot(reason=""):
-    """Mode layer : demande une photo à rpicam-still (SIGUSR1)."""
+    """Demande une photo à rpicam-still (SIGUSR1)."""
     with shot_lock:
         p = rec["proc"]
         # avant que rpicam-still soit prêt, SIGUSR1 le tuerait : on ignore
@@ -167,6 +179,36 @@ def shoot(reason=""):
             return
         os.kill(p.pid, signal.SIGUSR1)
         rec["shots"] += 1
+
+
+def choose(total):
+    """Choisit la méthode une seule fois, d'après le nombre total de couches."""
+    if rec["method"]:
+        return
+    if MODE == "auto":
+        rec["method"] = "layer" if total > SEUIL else "time"
+        log(f"{total} couches (seuil {SEUIL}) : une photo",
+            "par couche" if rec["method"] == "layer" else f"toutes les {INTERVAL} s")
+    else:
+        rec["method"] = MODE
+
+
+def on_layer(n):
+    if rec["method"] == "layer":
+        shoot(f"couche {n}")
+
+
+def time_loop(proc):
+    """Méthode par temps : une photo toutes les INTERVAL secondes, tant que la capture dure.
+    Si le nombre de couches n'est toujours pas connu après 5 min, on passe par temps."""
+    debut = time.monotonic()
+    while rec["proc"] is proc and not stop_flag.is_set():
+        if rec["method"] is None and time.monotonic() - debut > 300:
+            rec["method"] = "time"
+            log(f"nombre de couches inconnu : une photo toutes les {INTERVAL} s")
+        if rec["method"] == "time":
+            shoot("temps")
+        stop_flag.wait(INTERVAL)
 
 
 def start_capture(name):
@@ -179,21 +221,21 @@ def start_capture(name):
     folder = f"{datetime.now():%Y%m%d_%H%M%S}_{safe(name)}"
     d = WORK / folder
     d.mkdir(parents=True, exist_ok=True)
-    trigger = ["-s"] if MODE == "layer" else ["--timelapse", str(INTERVAL * 1000)]
-    cmd = ["rpicam-still", "-n", "-t", "0", *trigger,
+    cmd = ["rpicam-still", "-n", "-t", "0", "-s",
            "--width", str(WIDTH), "--height", str(HEIGHT), "-q", "90",
            "--autofocus-mode", "manual", "--lens-position", str(LENS),
            "-o", str(d / "f%06d.jpg")]
     if ROTATE == 180:
         cmd += ["--hflip", "--vflip"]
-    rec.update(proc=subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
-               dir=d, name=folder, shots=0, ready_at=time.monotonic() + 5)
-    if MODE == "layer":
-        w = LayerWatcher(lambda n: shoot(f"couche {n}"))
-        rec["watch"] = w
-        w.start()
-        # première photo dès que la caméra est prête
-        threading.Timer(6, shoot).start()
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    rec.update(proc=proc, dir=d, name=folder, shots=0, ready_at=time.monotonic() + 5,
+               method=None if MODE == "auto" else MODE)
+    w = LayerWatcher(on_layer, choose)
+    rec["watch"] = w
+    w.start()
+    # première photo dès que la caméra est prête
+    threading.Timer(6, shoot).start()
+    threading.Thread(target=time_loop, args=(proc,), daemon=True).start()
     log(f"capture démarrée (mode {MODE}) ->", d)
 
 
@@ -204,15 +246,14 @@ def halt_capture():
         return None
     if w:
         w.stop()
-    if MODE == "layer":
-        shoot("fin")                 # dernière photo : la pièce terminée
-        time.sleep(3)
-        if rec["shots"]:
-            log(f"{rec['shots']} photo(s) prise(s)")
+    shoot("fin")                     # dernière photo : la pièce terminée
+    time.sleep(3)
+    if rec["shots"]:
+        log(f"{rec['shots']} photo(s) prise(s)")
     with shot_lock:
-        rec.update(proc=None, dir=None, name=None, watch=None)
+        rec.update(proc=None, dir=None, name=None, watch=None, method=None)
     # en mode signal, rpicam-still ne s'arrête qu'avec SIGUSR2
-    p.send_signal(signal.SIGUSR2 if MODE == "layer" else signal.SIGINT)
+    p.send_signal(signal.SIGUSR2)
     try:
         p.wait(timeout=15)
     except subprocess.TimeoutExpired:
@@ -269,7 +310,7 @@ def main():
     while not stop_flag.is_set():
         w = rec["watch"]
         if w:
-            # mode layer en cours : l'état vient de la connexion ouverte, pas de sondage
+            # capture en cours : l'état vient de la connexion ouverte, pas de sondage
             if w.state != last:
                 log("état imprimante :", w.state)
                 last = w.state
