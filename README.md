@@ -94,7 +94,7 @@ L'imprimante A1 publie son état sur un **broker MQTT** (port 8883, en TLS), sur
 | **50 couches ou moins** | une photo toutes les `interval_s` (10 s) | peu de couches donneraient une vidéo de quelques images seulement |
 | **plus de 50 couches** | une photo par couche | la pièce « pousse » couche après couche, sans images en double |
 
-![Mode photo par couche](docs/img/mode-couche.png)
+![Mode auto : choix de la méthode selon le nombre de couches](docs/img/mode-auto.png)
 
 C'est le mode **« auto »**, par défaut. Les deux méthodes ne tournent jamais en même temps : le choix est fait une seule fois, dès que l'imprimante annonce le nombre total de couches (`total_layer_num`), et noté dans le journal. Le seuil se règle avec `seuil_couches`. Si le nombre de couches n'arrive pas dans les 5 minutes, la capture passe en photo toutes les 10 s.
 
@@ -103,6 +103,10 @@ C'est le mode **« auto »**, par défaut. Les deux méthodes ne tournent jamais
 - À la fin, une dernière photo montre la pièce terminée, puis `SIGUSR2` arrête `rpicam-still`.
 
 Pour forcer une méthode : `"mode": "layer"` (toujours par couche) ou `"mode": "time"` (toujours par temps).
+
+La méthode par couche, en détail :
+
+![Méthode par couche](docs/img/mode-couche.png)
 
 ### Robustesse
 
@@ -269,6 +273,7 @@ nmap -p 8883 --open 192.168.1.0/24
 ## Limites connues
 
 - L'A1 envoie `layer_num` environ toutes les 2 s : sur des couches très rapides, une photo peut être sautée.
+- Le seuil compte des **couches**, pas une durée : une pièce basse mais très large (beaucoup de temps par couche) reste en photo toutes les 10 s, ce qui est voulu ; une pièce de 51 couches très rapides passe en photo par couche.
 - Il n'y a pas de G-code de « parking » de la tête avant chaque photo : la buse apparaît à différents endroits d'une image à l'autre. C'est un choix de simplicité ; parker la tête rallongerait l'impression.
 - Pendant une impression, la connexion MQTT reste ouverte. Je n'ai pas encore vérifié que Bambu Studio peut toujours se connecter en local pendant ce temps.
 - Le code source de l'appli Android n'est pas inclus dans ce dépôt.
@@ -286,7 +291,7 @@ printcam/
 ├── mediamtx/mediamtx.yml      # configuration du direct
 ├── docs/
 │   ├── diagrams/*.drawio      # sources des schémas
-│   └── img/                   # schémas exportés et captures
+│   └── img/                   # schémas exportés (architecture, cycle, mode auto, méthode par couche) et captures
 └── install.sh
 ```
 
