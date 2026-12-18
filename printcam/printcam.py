@@ -11,6 +11,8 @@ Config "mode" :
   - "layer" : toujours par couche ;  "time" : toujours par temps.
 Pendant l'impression, une connexion MQTT reste ouverte (couche et nombre total de couches en
 direct, mises à jour ~toutes les 2 s). rpicam-still tourne en mode signal : chaque SIGUSR1 = une photo.
+À la fin d'une impression réussie, un court clip vidéo de la pièce terminée (<nom>_fin.mp4)
+et une fiche <nom>.json (nom, durées, couches, filaments utilisés...) sont posés à côté de la vidéo.
 La config est dans config.json.
 """
 import json
@@ -44,13 +46,15 @@ VIDEOS = Path(CFG.get("videos_dir", Path.home() / "videos"))
 WORK = Path(CFG.get("work_dir", Path.home() / "printcam_frames"))
 MIN_FREE_GB = float(CFG.get("min_free_gb", 2))
 FAIL_LIMIT = int(CFG.get("fail_limit", 10))    # lectures ratées d'affilée avant d'arrêter la capture
+CLIP_S = int(CFG.get("clip_fin_s", 10))        # durée du clip de la pièce terminée (0 = pas de clip)
+CLIP_DELAI = int(CFG.get("clip_delai_s", 5))   # attente après la fin, le temps que l'imprimante se range
 
 START_STATES = {"RUNNING"}
 STOP_STATES = {"FINISH", "IDLE", "FAILED"}     # PAUSE : on continue de filmer
 
 stop_flag = threading.Event()
 rec = {"proc": None, "dir": None, "name": None, "watch": None, "method": None, "shots": 0,
-       "ready_at": 0.0}
+       "ready_at": 0.0, "debut": None}
 shot_lock = threading.Lock()
 
 
@@ -136,6 +140,10 @@ class LayerWatcher:
         self.layer = None
         self.total = None
         self.last_msg = time.monotonic()
+        self.nom = None
+        self.estimation = None        # minutes annoncées par l'imprimante au début
+        self.bobines = {}             # numéro de bobine -> {"type", "couleur"}
+        self.utilisees = []           # bobines vues en cours d'utilisation, dans l'ordre
         self.c = new_client(self._on_connect, self._on_message)
         self.c.reconnect_delay_set(min_delay=2, max_delay=30)
 
@@ -152,11 +160,43 @@ class LayerWatcher:
         if isinstance(t, int) and t > 0 and self.total is None:
             self.total = t
             self.on_total(t)
+        if p.get("subtask_name"):
+            self.nom = p["subtask_name"]
+        r = p.get("mc_remaining_time")
+        if isinstance(r, int) and r > 0 and self.estimation is None:
+            self.estimation = r
+        self._filaments(p)
         n = p.get("layer_num")
         if isinstance(n, int):
             if self.layer is not None and n > self.layer:
                 self.on_layer(n)
             self.layer = n
+
+    def _filaments(self, p):
+        ams = p.get("ams") or {}
+        for unite in ams.get("ams") or []:
+            for t in unite.get("tray") or []:
+                if t.get("tray_type"):
+                    num = int(unite.get("id", 0)) * 4 + int(t.get("id", 0))
+                    self.bobines[num] = {"type": t["tray_type"], "couleur": t.get("tray_color", "")}
+        vt = p.get("vt_tray") or {}
+        if vt.get("tray_type"):
+            self.bobines[254] = {"type": vt["tray_type"], "couleur": vt.get("tray_color", "")}
+        now = ams.get("tray_now")
+        if now is not None and str(now).isdigit() and int(now) != 255:
+            if int(now) not in self.utilisees:
+                self.utilisees.append(int(now))
+
+    def fiche(self):
+        """Filaments utilisés : [{"bobine", "type", "couleur"}] (couleur en #RRGGBB)."""
+        out = []
+        for num in self.utilisees:
+            b = self.bobines.get(num, {})
+            coul = b.get("couleur", "")
+            out.append({"bobine": "externe" if num == 254 else f"AMS {num // 4 + 1}-{num % 4 + 1}",
+                        "type": b.get("type", ""),
+                        "couleur": "#" + coul[:6] if len(coul) >= 6 else ""})
+        return out
 
     def start(self):
         self.c.connect_async(IP, 8883, keepalive=30)
@@ -229,7 +269,7 @@ def start_capture(name):
         cmd += ["--hflip", "--vflip"]
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     rec.update(proc=proc, dir=d, name=folder, shots=0, ready_at=time.monotonic() + 5,
-               method=None if MODE == "auto" else MODE)
+               method=None if MODE == "auto" else MODE, debut=datetime.now())
     w = LayerWatcher(on_layer, choose)
     rec["watch"] = w
     w.start()
@@ -239,7 +279,30 @@ def start_capture(name):
     log(f"capture démarrée (mode {MODE}) ->", d)
 
 
-def halt_capture():
+def write_meta(d, w, etat):
+    """Fiche de l'impression, gardée dans le dossier d'images jusqu'à l'encodage."""
+    fin, debut = datetime.now(), rec["debut"] or datetime.now()
+    meta = {
+        "nom": (w.nom if w else None) or rec["name"],
+        "debut": debut.isoformat(timespec="seconds"),
+        "fin": fin.isoformat(timespec="seconds"),
+        "duree_min": round((fin - debut).total_seconds() / 60),
+        "estimation_min": w.estimation if w else None,
+        "etat": etat,
+        "couches": w.total if w else None,
+        "derniere_couche": w.layer if w else None,
+        "methode": rec["method"],
+        "photos": rec["shots"],
+        "fps": FPS,
+        "filaments": w.fiche() if w else [],
+    }
+    try:
+        (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
+    except OSError as e:
+        log("fiche non écrite :", e)
+
+
+def halt_capture(etat=None):
     """Arrête rpicam-still ; retourne le dossier d'images (ou None)."""
     p, d, w = rec["proc"], rec["dir"], rec["watch"]
     if not p:
@@ -250,8 +313,9 @@ def halt_capture():
     time.sleep(3)
     if rec["shots"]:
         log(f"{rec['shots']} photo(s) prise(s)")
+    write_meta(d, w, etat or (w.state if w else None))
     with shot_lock:
-        rec.update(proc=None, dir=None, name=None, watch=None, method=None)
+        rec.update(proc=None, dir=None, name=None, watch=None, method=None, debut=None)
     # en mode signal, rpicam-still ne s'arrête qu'avec SIGUSR2
     p.send_signal(signal.SIGUSR2)
     try:
@@ -260,6 +324,42 @@ def halt_capture():
         p.kill()
         p.wait()
     return d
+
+
+def record_clip(d):
+    """Filme la pièce terminée quelques secondes (la caméra vient d'être libérée)."""
+    time.sleep(CLIP_DELAI)
+    cmd = ["rpicam-vid", "-n", "-t", str(CLIP_S * 1000),
+           "--width", "1280", "--height", "720", "--framerate", "30",
+           "--autofocus-mode", "manual", "--lens-position", str(LENS),
+           "--codec", "h264", "-o", str(d / "fin.h264")]
+    if ROTATE == 180:
+        cmd += ["--hflip", "--vflip"]
+    r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       timeout=CLIP_S + 60)
+    log("clip de fin filmé" if r.returncode == 0 else f"clip de fin raté (code {r.returncode})")
+
+
+def finish_extras(d, base):
+    """Clip de fin (fin.h264 -> <nom>_fin.mp4) et fiche (meta.json -> <nom>.json)."""
+    clip = None
+    h264 = d / "fin.h264"
+    if h264.exists() and h264.stat().st_size > 0:
+        out = VIDEOS / f"{base}_fin.mp4"
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30",
+                            "-i", str(h264), "-c", "copy", "-movflags", "+faststart", str(out)])
+        if r.returncode == 0:
+            clip = out.name
+        else:
+            out.unlink(missing_ok=True)
+    m = d / "meta.json"
+    if m.exists():
+        try:
+            meta = json.loads(m.read_text())
+        except ValueError:
+            meta = {}
+        meta.update(video=f"{base}.mp4", clip_fin=clip)
+        (VIDEOS / f"{base}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
 
 
 def encode(d):
@@ -283,6 +383,7 @@ def encode(d):
                             "-movflags", "+faststart", str(out)])
         if r.returncode == 0:
             log("vidéo créée :", out)
+            finish_extras(d, d.name)
             shutil.rmtree(d, ignore_errors=True)
             return
         out.unlink(missing_ok=True)                # pas de fichier MP4 incomplet
@@ -291,11 +392,19 @@ def encode(d):
     log("encodage abandonné, images conservées dans", d)
 
 
-def finish_capture():
-    d = halt_capture()
+def finish_capture(etat=None):
+    d = halt_capture(etat)
     if d:
         log("capture arrêtée")
-        threading.Thread(target=encode, args=(d,), daemon=True).start()
+
+        def suite():
+            if etat == "FINISH" and CLIP_S > 0:
+                try:
+                    record_clip(d)
+                except Exception as e:     # le clip ne doit jamais empêcher la vidéo
+                    log("clip de fin raté :", e)
+            encode(d)
+        threading.Thread(target=suite, daemon=True).start()
 
 
 def main():
@@ -315,7 +424,7 @@ def main():
                 log("état imprimante :", w.state)
                 last = w.state
             if w.state in STOP_STATES:
-                finish_capture()
+                finish_capture(w.state)
             elif time.monotonic() - w.last_msg > SILENCE_S:
                 log(f"imprimante muette depuis {SILENCE_S} s, arrêt de la capture")
                 finish_capture()
@@ -340,7 +449,7 @@ def main():
             if state in START_STATES:
                 start_capture(name)
             elif state in STOP_STATES:
-                finish_capture()
+                finish_capture(state)
         if rec["proc"] and shutil.disk_usage(WORK.parent).free / 1e9 < MIN_FREE_GB:
             log("disque presque plein, arrêt de la capture")
             finish_capture()

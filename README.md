@@ -86,6 +86,16 @@ L'imprimante A1 publie son état sur un **broker MQTT** (port 8883, en TLS), sur
 2. **Capture.** Dès que l'état passe à `RUNNING`, le script lance `rpicam-still` et commence à prendre des photos. Une pause (`PAUSE`) n'interrompt pas la capture.
 3. **Arrêt.** La capture s'arrête quand l'état devient `FINISH`, `IDLE` ou `FAILED`, quand l'imprimante ne répond plus, ou quand il reste moins de 2 Go sur la carte SD.
 4. **Encodage.** `ffmpeg` assemble les photos en MP4 (30 images/s, 1280 px de large), dans `~/videos/AAAAMMJJ_HHMMSS_<nom de l'impression>.mp4`. Les photos sont ensuite supprimées.
+5. **Clip de fin et fiche.** Si l'impression s'est terminée normalement (`FINISH`), le Pi attend 5 s puis filme 10 s de la pièce terminée avec `rpicam-vid` : `<nom>_fin.mp4` (1280 × 720). Dans tous les cas, il écrit à côté de la vidéo une fiche `<nom>.json` avec ce que l'imprimante a annoncé :
+
+   ```json
+   {"nom": "Hello_Kitty_1_project", "duree_min": 26, "estimation_min": 26, "etat": "FINISH",
+    "couches": 11, "methode": "time", "photos": 157,
+    "filaments": [{"bobine": "AMS 1-3", "type": "PLA", "couleur": "#F6DA5A"}],
+    "video": "….mp4", "clip_fin": "…_fin.mp4"}
+   ```
+
+   Les filaments sont les bobines vues en cours d'utilisation pendant l'impression (`ams.tray_now`). Ces fichiers servent à monter des Shorts automatiquement.
 
 ### Deux méthodes, choisies selon la hauteur de la pièce
 
@@ -195,6 +205,8 @@ Toutes les options se règlent dans `~/printcam/config.json` (voir [`config.exam
 | `work_dir` | `~/printcam_frames` | dossier temporaire des photos |
 | `min_free_gb` | 2 | espace disque minimum pour filmer |
 | `fail_limit` | 10 | lectures ratées d'affilée avant d'arrêter la capture |
+| `clip_fin_s` | 10 | durée du clip de la pièce terminée (`0` = pas de clip) |
+| `clip_delai_s` | 5 | attente entre la fin de l'impression et le clip |
 
 `config.json` contient le code d'accès de l'imprimante. Il est exclu du dépôt par `.gitignore` et l'installation le crée avec les droits `600`.
 

@@ -16,5 +16,7 @@
   "videos_dir": "/home/pi/videos",
   "work_dir": "/home/pi/printcam_frames",
   "min_free_gb": 2,
-  "fail_limit": 10
+  "fail_limit": 10,
+  "clip_fin_s": 10,
+  "clip_delai_s": 5
 }
